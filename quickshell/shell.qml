@@ -71,17 +71,45 @@ ShellRoot {
         }
     }
 
+    property bool restoreSettingsPending: false
+
+    function restoreSettings() {
+        if (!restoreSettingsPending || dmsShellLoader.status !== Loader.Ready)
+            return;
+        restoreSettingsPending = false;
+        Qt.callLater(PopoutService.openSettingsWithTab, settingsReloadState.openPage);
+    }
+
+    PersistentProperties {
+        id: settingsReloadState
+        reloadableId: "settingsReloadState"
+
+        property string openPage: ""
+
+        onReloaded: {
+            if (!openPage)
+                return;
+            entrypoint.restoreSettingsPending = true;
+            entrypoint.restoreSettings();
+        }
+    }
+
     Loader {
         id: shellCoreLoader
         asynchronous: true
         source: "ShellCore.qml"
         onLoaded: dmsShellLoader.setSource("DMSShell.qml", {
-            core: item
+            core: item,
+            updateSettingsOpenPage: page => {
+                settingsReloadState.openPage = page;
+            }
         })
     }
 
     Loader {
         id: dmsShellLoader
         asynchronous: true
+
+        onLoaded: entrypoint.restoreSettings()
     }
 }
